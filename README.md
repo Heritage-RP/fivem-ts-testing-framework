@@ -335,6 +335,9 @@ sidestepping the shadowing problem on its own.
 - `getOxMysqlPool()` returns the underlying `mysql2` pool for anything not
   wrapped above. `closeOxMysqlBridge()` closes it — call once in `afterAll`,
   not between tests.
+- CI runs this suite too, in its own job with a MariaDB service container
+  (see `.github/workflows/ci.yml`) — using the same env var defaults as
+  `docker-compose.yml`, so no extra configuration was needed there.
 
 ## Regenerating the native list
 
