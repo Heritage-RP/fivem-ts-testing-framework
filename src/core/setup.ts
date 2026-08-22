@@ -5,6 +5,7 @@ import * as threads from "./threads";
 import { createExportsGlobal, resetExports } from "./exports";
 import { Citizen, resetCitizen } from "./citizen";
 import { installWorldNatives, resetWorld } from "./world";
+import { installTimeNatives, resetTime } from "./time";
 
 export interface SetupOptions {
   /** Which side of a FiveM resource this test is exercising. Controls, among other things, what `IsDuplicityVersion()` returns. */
@@ -68,6 +69,7 @@ export function setupFiveM(options: SetupOptions): void {
   installGlobal("Citizen", Citizen);
 
   installWorldNatives();
+  installTimeNatives();
 }
 
 /** Clears call history and mock state without removing the installed globals. Call between tests within the same file. */
@@ -79,6 +81,7 @@ export function resetFiveM(): void {
   resetExports();
   resetCitizen();
   resetWorld();
+  resetTime();
 }
 
 /** Removes every global `setupFiveM` installed. Call in `afterEach`/`afterAll` if you need a fully clean globalThis. */

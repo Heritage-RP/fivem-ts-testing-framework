@@ -19,3 +19,5 @@ export type { StateBag, EntityHandle } from "./core/stateBag";
 
 export { spawnEntity, mockEntity, spawnPlayerPed, getEntityState } from "./core/world";
 export type { EntityState } from "./core/world";
+
+export { advanceGameTime } from "./core/time";
