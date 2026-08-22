@@ -12,7 +12,8 @@ type-correct default return value for each one (`false` for booleans, `0`
 for numbers, `''` for strings, `[]`/tuples for out-param-style natives, ...).
 A curated set of entity-manipulation natives (coords, health, heading,
 creation) are given real stateful behavior on top of that — see
-[World](#world-stateful-entities) below.
+[World](#world-stateful-entities) below. For SQL, [oxmysql](#oxmysql-real-database)
+runs your queries against a real MariaDB instead of mocking results.
 
 ## Install
 
@@ -261,6 +262,78 @@ needs `deps.inline` (which reintroduces the `exports` shadowing problem from
 [Known limitations](#known-limitations), since inlining puts the package
 through the same transform your own project source goes through).
 
+## oxmysql (real database)
+
+`fivem-ts-testing-framework/oxmysql` backs `exports.oxmysql` with a **real**
+MariaDB/MySQL connection (via [`mysql2`](https://github.com/sidorares/node-mysql2))
+instead of mocking query results — the SQL your code sends actually runs.
+Use this when you want to test real query correctness (schema constraints,
+joins, an actual `INSERT ... ON DUPLICATE KEY UPDATE`) rather than
+hand-write fake responses for every query shape.
+
+### Local database
+
+```sh
+npm run db:up    # starts MariaDB in Docker (docker-compose.yml), waits for it to be healthy
+npm run test:db  # runs examples/db-integration/ against it
+npm run db:down  # stops it and removes its data volume
+```
+
+`test:db` is a separate Vitest config (`vitest.db.config.ts`) and script —
+deliberately not part of `npm test` / `vitest run`, so the normal,
+dependency-free suite never needs Docker running to pass.
+
+### Usage
+
+```ts
+// vitest.db.config.ts (or your own db-focused config)
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    setupFiles: ["fivem-ts-testing-framework/oxmysql/setup-server"],
+  },
+});
+```
+
+```ts
+import { beforeAll, beforeEach } from "vitest";
+import { loadOxMysqlSchema, truncateOxMysqlTables } from "fivem-ts-testing-framework/oxmysql";
+
+beforeAll(() => loadOxMysqlSchema("./schema.sql")); // run your schema once
+beforeEach(() => truncateOxMysqlTables(["playtime"])); // clean slate every test
+```
+
+Like `@overextended/ox_core`, `@overextended/oxmysql`'s own package reads
+`global.exports.oxmysql` at module-evaluation time, so this needs the
+`setupFiles` pattern too (see
+[Top-level native calls in dependencies](#top-level-native-calls-in-dependencies)).
+Unlike ox_core, it doesn't need `server.deps.inline` or the transform
+plugin — its published package has no directory-import issue, and its own
+source explicitly targets `global.exports` rather than the bare identifier,
+sidestepping the shadowing problem on its own.
+
+- `installOxMysqlBridge(options?)` connects once (reused across
+  `beforeEach` calls — see the doc comment in `src/oxmysql/setup-server.ts`
+  for why) and installs `query`/`single`/`scalar`/`update`/`insert`/`prepare`/
+  `rawExecute`/`transaction`/`isReady`/`awaitConnection`/`startTransaction`,
+  matching the raw `exports.oxmysql.<method>(query, params, callback, resourceName, isPromise)`
+  protocol `@overextended/oxmysql`'s wrapper calls — but every handler is
+  also directly awaitable without a callback. Defaults read
+  `FIVEM_TEST_DB_HOST`/`_PORT`/`_USER`/`_PASSWORD`/`_NAME`, matching
+  `docker-compose.yml`; pass `options` (or an `options.uri`) to point
+  elsewhere.
+- `loadOxMysqlSchema(sqlFilePath)` runs a `.sql` file's statements —
+  bootstrap your schema once, typically in `beforeAll`.
+- `truncateOxMysqlTables(tableNames)` empties the given tables — call
+  between tests for isolation against the one shared real database. `prepare`
+  and `rawExecute` behave like `query` here (this bridge doesn't
+  distinguish them); `transaction`/`startTransaction` run on one real
+  connection with commit/rollback.
+- `getOxMysqlPool()` returns the underlying `mysql2` pool for anything not
+  wrapped above. `closeOxMysqlBridge()` closes it — call once in `afterAll`,
+  not between tests.
+
 ## Regenerating the native list
 
 ```sh
@@ -305,3 +378,10 @@ and writes `src/generated/{client,server}-natives.json`.
 - Coverage is exactly what the installed `@citizenfx/*` version declares. A
   brand-new native (or one only reachable by raw hash) can still be mocked
   manually via `mockNative("N_0x...")`.
+- **The oxmysql bridge needs a real database** (`npm run db:up`) and only
+  covers `exports.oxmysql` — it doesn't give ox_core's *own* internal
+  persistence (the `mariadb` pool inside the actual ox_core FiveM resource)
+  a real backing database, since that lives outside the npm package this
+  framework can reach. It's for your own resource's custom SQL, run through
+  oxmysql, same as [ox_core](#ox_core)'s preset is for ox_core's own
+  exposed API surface — the two are independent.

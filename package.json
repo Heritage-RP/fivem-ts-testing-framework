@@ -25,6 +25,14 @@
     "./ox_core/setup-server": {
       "types": "./dist/ox_core/setup-server.d.ts",
       "import": "./dist/ox_core/setup-server.js"
+    },
+    "./oxmysql": {
+      "types": "./dist/oxmysql/index.d.ts",
+      "import": "./dist/oxmysql/index.js"
+    },
+    "./oxmysql/setup-server": {
+      "types": "./dist/oxmysql/setup-server.d.ts",
+      "import": "./dist/oxmysql/setup-server.js"
     }
   },
   "files": [
@@ -35,6 +43,9 @@
     "build": "tsup && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:db": "vitest run -c vitest.db.config.ts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down -v",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build"
   },
@@ -60,13 +71,20 @@
     "@citizenfx/server": "^2.0.35265-1",
     "@overextended/ox_core": "^1.5.14",
     "@types/node": "^26.2.0",
+    "mysql2": "^3.23.4",
     "tsup": "^8.5.1",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },
   "peerDependencies": {
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "mysql2": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mysql2": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=18"
