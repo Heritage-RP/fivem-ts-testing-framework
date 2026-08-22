@@ -70,6 +70,7 @@
     "@citizenfx/client": "^2.0.35265-1",
     "@citizenfx/server": "^2.0.35265-1",
     "@overextended/ox_core": "^1.5.14",
+    "@overextended/oxmysql": "^2.14.1",
     "@types/node": "^26.2.0",
     "mysql2": "^3.23.4",
     "tsup": "^8.5.1",
@@ -78,8 +79,8 @@
     "vitest": "^4.1.11"
   },
   "peerDependencies": {
-    "vitest": "^4.0.0",
-    "mysql2": "^3.0.0"
+    "mysql2": "^3.0.0",
+    "vitest": "^4.0.0"
   },
   "peerDependenciesMeta": {
     "mysql2": {
