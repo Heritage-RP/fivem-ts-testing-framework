@@ -10,7 +10,7 @@ describe("native registry", () => {
     setupFiveM({ environment: "client" });
 
     expect((globalThis as any).DoesEntityExist(1)).toBe(false);
-    expect((globalThis as any).GetEntityCoords(1, true)).toEqual([]);
+    expect((globalThis as any).GetBlipCoords(1)).toEqual([]);
     expect((globalThis as any).GetHashKey("foo")).toBe(0);
     expect((globalThis as any).GetPlayerName(1)).toBe("");
   });
@@ -43,10 +43,10 @@ describe("native registry", () => {
   it("returns a fresh array/tuple instance on every call, so mutating one result doesn't leak into the next", () => {
     setupFiveM({ environment: "client" });
 
-    const first = (globalThis as any).GetEntityCoords(1, true);
+    const first = (globalThis as any).GetBlipCoords(1);
     first.push(999);
 
-    const second = (globalThis as any).GetEntityCoords(1, true);
+    const second = (globalThis as any).GetBlipCoords(1);
     expect(second).toEqual([]);
   });
 

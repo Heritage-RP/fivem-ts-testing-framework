@@ -16,3 +16,6 @@ export { advanceTick } from "./core/threads";
 export { isNetEventRegistered } from "./core/events";
 
 export type { StateBag, EntityHandle } from "./core/stateBag";
+
+export { spawnEntity, mockEntity, spawnPlayerPed, getEntityState } from "./core/world";
+export type { EntityState } from "./core/world";
