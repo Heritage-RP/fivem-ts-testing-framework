@@ -17,6 +17,14 @@
     "./setup-server": {
       "types": "./dist/setup-server.d.ts",
       "import": "./dist/setup-server.js"
+    },
+    "./ox_core": {
+      "types": "./dist/ox_core/index.d.ts",
+      "import": "./dist/ox_core/index.js"
+    },
+    "./ox_core/setup-server": {
+      "types": "./dist/ox_core/setup-server.d.ts",
+      "import": "./dist/ox_core/setup-server.js"
     }
   },
   "files": [
@@ -50,6 +58,7 @@
   "devDependencies": {
     "@citizenfx/client": "^2.0.35265-1",
     "@citizenfx/server": "^2.0.35265-1",
+    "@overextended/ox_core": "^1.5.14",
     "@types/node": "^26.2.0",
     "tsup": "^8.5.1",
     "tsx": "^4.23.12",
