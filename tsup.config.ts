@@ -8,7 +8,7 @@ import { defineConfig } from "tsup";
 // ESM only: this package's runtime imports `vi` from vitest, and vitest 4 is
 // ESM-only (it throws if `require()`d), so a CJS build could never work.
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: ["src/index.ts", "src/setup-client.ts", "src/setup-server.ts"],
   format: ["esm"],
   dts: false,
   sourcemap: true,

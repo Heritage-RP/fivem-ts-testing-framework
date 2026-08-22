@@ -56,7 +56,10 @@ including a full client→server→client round trip
 
 Installs every native for `"client"` or `"server"` onto `globalThis` as a
 fresh [vitest mock function](https://vitest.dev/api/mock.html), plus the
-hand-written mocks below. Call it in `beforeEach`.
+hand-written mocks below. Call it in `beforeEach` — unless something you
+import touches a native at module-evaluation time, see
+[Top-level native calls in dependencies](#top-level-native-calls-in-dependencies)
+below.
 
 ### `mockNative(name)`
 
@@ -162,6 +165,36 @@ that your script under test calls via `exports.otherResource.key(...)`.
 **Important:** inside code that Vitest loads (both your script under test and
 your test file), reference it as `globalThis.exports(...)`, not bare
 `exports(...)` — see [Known limitations](#known-limitations) below.
+
+### Top-level native calls in dependencies
+
+`beforeEach(() => setupFiveM(...))` installs natives too late for anything
+that touches a native or `exports` at *module-evaluation time* rather than
+inside a function (a common pattern: caching `GetCurrentResourceName()` in a
+top-level `const`, or a library that does `exports.someResource.X` as soon
+as it's imported). ES module imports are evaluated *before any hook runs*,
+so by the time `beforeEach` fires, an eagerly-evaluated dependency has
+already thrown a `ReferenceError`.
+
+Fix: install natives via Vitest's `setupFiles` instead, which runs before
+your test file's own imports evaluate. This package ships ready-made
+entries for that:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    setupFiles: ["fivem-ts-testing-framework/setup-client"], // or /setup-server
+  },
+});
+```
+
+Each one calls `setupFiveM` synchronously at import time (so dependencies
+see natives immediately) *and* wires `beforeEach`/`afterEach` to
+reinstall/tear down for every individual test — you don't need your own
+`setupFiveM`/`teardownFiveM` calls in a test file that uses this.
 
 ## Regenerating the native list
 

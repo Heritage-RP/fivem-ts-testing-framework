@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./setup-client": {
+      "types": "./dist/setup-client.d.ts",
+      "import": "./dist/setup-client.js"
+    },
+    "./setup-server": {
+      "types": "./dist/setup-server.d.ts",
+      "import": "./dist/setup-server.js"
     }
   },
   "files": [
