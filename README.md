@@ -51,8 +51,10 @@ describe("greeter.client", () => {
 it calls `RegisterNetEvent`, `on`, `GetPlayerName`, `TriggerServerEvent`, etc.
 as bare globals, exactly like real client code. See `examples/` for more,
 including a full client→server→client round trip
-(`examples/teleport-roundtrip.test.ts`) and a real integration with
-`@overextended/ox_core` (`examples/ox-core-integration/`).
+(`examples/teleport-roundtrip.test.ts`), a real integration with
+`@overextended/ox_core` (`examples/ox-core-integration/`), and a real
+database integration with `@overextended/oxmysql`
+(`examples/db-integration/`).
 
 ### `setupFiveM({ environment })`
 

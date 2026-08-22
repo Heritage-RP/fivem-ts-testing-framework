@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS playtime (
+  identifier VARCHAR(64) NOT NULL PRIMARY KEY,
+  minutes INT NOT NULL DEFAULT 0
+);
