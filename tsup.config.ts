@@ -14,6 +14,8 @@ export default defineConfig({
     "src/setup-server.ts",
     "src/ox_core/index.ts",
     "src/ox_core/setup-server.ts",
+    "src/oxmysql/index.ts",
+    "src/oxmysql/setup-server.ts",
   ],
   format: ["esm"],
   dts: false,

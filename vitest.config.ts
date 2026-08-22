@@ -30,7 +30,7 @@ export default defineConfig({
         test: {
           name: "default",
           include: ["test/**/*.test.ts", "examples/**/*.test.ts"],
-          exclude: ["examples/ox-core-integration/**"],
+          exclude: ["examples/ox-core-integration/**", "examples/db-integration/**"],
           clearMocks: true,
         },
       },
