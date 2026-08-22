@@ -50,7 +50,8 @@ describe("greeter.client", () => {
 it calls `RegisterNetEvent`, `on`, `GetPlayerName`, `TriggerServerEvent`, etc.
 as bare globals, exactly like real client code. See `examples/` for more,
 including a full client→server→client round trip
-(`examples/teleport-roundtrip.test.ts`).
+(`examples/teleport-roundtrip.test.ts`) and a real integration with
+`@overextended/ox_core` (`examples/ox-core-integration/`).
 
 ### `setupFiveM({ environment })`
 
@@ -162,9 +163,9 @@ frame loop.
 Use `mockExport(resourceName, key, fn)` to stub another resource's export
 that your script under test calls via `exports.otherResource.key(...)`.
 
-**Important:** inside code that Vitest loads (both your script under test and
-your test file), reference it as `globalThis.exports(...)`, not bare
-`exports(...)` — see [Known limitations](#known-limitations) below.
+**Inside your own script/test files** (not third-party packages — see
+[Known limitations](#known-limitations)), reference it as
+`globalThis.exports(...)`, not bare `exports(...)`.
 
 ### Top-level native calls in dependencies
 
@@ -172,9 +173,10 @@ your test file), reference it as `globalThis.exports(...)`, not bare
 that touches a native or `exports` at *module-evaluation time* rather than
 inside a function (a common pattern: caching `GetCurrentResourceName()` in a
 top-level `const`, or a library that does `exports.someResource.X` as soon
-as it's imported). ES module imports are evaluated *before any hook runs*,
-so by the time `beforeEach` fires, an eagerly-evaluated dependency has
-already thrown a `ReferenceError`.
+as it's imported — `@overextended/ox_lib`'s `cache` and
+`@overextended/ox_core`'s own package both do this). ES module imports are
+evaluated *before any hook runs*, so by the time `beforeEach` fires, an
+eagerly-evaluated dependency has already thrown a `ReferenceError`.
 
 Fix: install natives via Vitest's `setupFiles` instead, which runs before
 your test file's own imports evaluate. This package ships ready-made
@@ -196,6 +198,69 @@ see natives immediately) *and* wires `beforeEach`/`afterEach` to
 reinstall/tear down for every individual test — you don't need your own
 `setupFiveM`/`teardownFiveM` calls in a test file that uses this.
 
+## ox_core
+
+`fivem-ts-testing-framework/ox_core` is a preset for testing resources that
+depend on [`@overextended/ox_core`](https://overextended.dev/ox_core).
+ox_core's npm package is a thin wrapper — every operation ultimately calls
+`exports.ox_core.<Name>(...)`, and `player.someMethod()`/`vehicle.someMethod()`/
+`account.someMethod()` calls are proxied through a generic
+`CallPlayer(source, method, ...args)`-style RPC bridge. The set of proxyable
+method names is read **once**, at the moment `@overextended/ox_core/server`
+(or `/client`) is imported — so this preset has to be installed before that
+import happens, same as [Top-level native calls](#top-level-native-calls-in-dependencies)
+above. The easiest way is the combined setup file:
+
+```ts
+// vitest.config.ts
+export default defineConfig({
+  test: {
+    setupFiles: ["fivem-ts-testing-framework/ox_core/setup-server"],
+  },
+});
+```
+
+Then in a test:
+
+```ts
+import { mockOxCorePlayer } from "fivem-ts-testing-framework/ox_core";
+import { registerPoliceCommand } from "./police-command.server";
+
+it("lets a police officer arrest someone", () => {
+  mockOxCorePlayer(1, { charId: 10 }, { getGroup: (name) => (name === "police" ? 3 : 0) });
+  source = 1;
+
+  registerPoliceCommand();
+  TriggerEvent("command:arrest", 42);
+  // ... assert on whatever your handler did
+});
+```
+
+- `mockOxCorePlayer(source, data, methods)` / `mockOxCoreVehicle(vin, data, methods)`
+  / `mockOxCoreAccount(accountId, data, methods)` register a fake
+  player/vehicle/account. `data` backs the plain fields (`GetPlayer(source).charId`,
+  etc.); `methods` backs `player.<method>(...)` calls — only methods you
+  supply do anything, since the real implementation lives in ox_core's
+  actual FiveM resource, not its npm package.
+- `mockOxCoreGroup(name, data)` is sugar for `GlobalState.set('group.'+name, data)`,
+  matching ox_core's real `GetGroup()`.
+- `installOxCorePreset({ extraPlayerMethods, extraVehicleMethods, extraAccountMethods })`
+  is what `/ox_core/setup-server` calls for you; use it directly (from your
+  own `setupFiles` entry, after `setupFiveM`) if you need to extend the
+  default method list — see the doc comment in `src/ox_core/index.ts` for
+  the full default list and why it has to be extended *here*, not per-mock-call.
+- Mutation entrypoints like `CreateVehicle`/`CreateAccount` aren't
+  pre-stubbed. Mock them directly: `mockExport('ox_core', 'CreateVehicle', ...)`.
+
+If your Vitest config also needs to load `@overextended/ox_core` (or another
+resource-provided package with the same `exports.resourceName` pattern) and
+it fails to resolve with a directory-import error, see the
+`server.deps.inline` + custom transform plugin pattern in this repo's own
+`vitest.config.ts` — that's the general fix for a third-party package that
+needs `deps.inline` (which reintroduces the `exports` shadowing problem from
+[Known limitations](#known-limitations), since inlining puts the package
+through the same transform your own project source goes through).
+
 ## Regenerating the native list
 
 ```sh
@@ -209,18 +274,23 @@ and writes `src/generated/{client,server}-natives.json`.
 ## Known limitations
 
 - **`exports` must be referenced as `globalThis.exports(...)`, not bare
-  `exports(...)`.** Vitest executes every module (your test file *and* the
-  script under test) through `vite-node`, which wraps modules in a
+  `exports(...)`, inside your own project's source** (test files and the
+  scripts they import, if those scripts live in your project). Vitest
+  executes project source through `vite-node`, which wraps modules in a
   Node-style `(exports, require, module, __filename, __dirname) => {...}`
-  function for CJS interop. That gives every module its own local `exports`
-  binding, which shadows the FiveM global of the same name — a bare
-  `exports(...)` call inside anything Vitest loads will hit that local
-  object instead of this framework's mock. There's no config flag to turn
-  this off; it's inherent to how vite-node executes modules. None of the
-  ~10,000 actual natives collide with vite-node's wrapper parameter names
-  (`exports`/`require`/`module`/`__filename`/`__dirname`), so this only
-  affects `exports`. See `examples/bank.server.ts` for the workaround in
-  context.
+  function for CJS interop, and that gives every module its own local
+  `exports` binding shadowing the FiveM global of the same name. This does
+  **not** affect real `node_modules` dependencies (like
+  `@overextended/ox_core`) under normal circumstances — Vitest lets Node's
+  own ESM loader handle those untouched, and real ESM correctly falls
+  through to `globalThis.exports` for an unbound bare identifier. It only
+  becomes a problem for a dependency if that dependency also needs
+  `server.deps.inline` for an unrelated reason (see [ox_core](#ox_core)
+  above) — there's no config flag to turn the CJS-interop wrapping off for
+  an inlined module, so that case needs the transform-plugin workaround.
+  None of the ~10,000 actual natives collide with vite-node's wrapper
+  parameter names, so this only ever affects `exports`. See
+  `examples/bank.server.ts` for the in-project workaround in context.
 - **ESM only.** Vitest 4 is ESM-only and refuses to be `require()`d, and this
   package's mocks are built on `vitest`'s mock functions — so there's no CJS
   build.
