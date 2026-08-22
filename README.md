@@ -54,9 +54,10 @@ it calls `RegisterNetEvent`, `on`, `GetPlayerName`, `TriggerServerEvent`, etc.
 as bare globals, exactly like real client code. See `examples/` for more,
 including a full client→server→client round trip
 (`examples/teleport-roundtrip.test.ts`), a real integration with
-`@overextended/ox_core` (`examples/ox-core-integration/`), and a real
+`@overextended/ox_core` (`examples/ox-core-integration/`), a real
 database integration with `@overextended/oxmysql`
-(`examples/db-integration/`).
+(`examples/db-integration/`), and a cooldown-gated command tested with
+fake timers (`examples/cooldown.client.ts`).
 
 ### `setupFiveM({ environment })`
 
@@ -189,7 +190,10 @@ too; nothing else needs to change. `GetGameTimer`/`GetNetworkTime` are
 wired to `Date.now()`, which fake timers advance together with the timer
 queue, so a native reading "how long has it been" stays consistent with
 `Wait`-based code in the same test. `GetGameTimer` resets to ~0 every
-`setupFiveM()` call, matching a fresh session.
+`setupFiveM()` call, matching a fresh session — see `examples/cooldown.client.ts`
+for a full cooldown-gated command tested this way, including a caveat
+about a script's *own* module-level state (its cooldown cache) not being
+something this framework can reset for you.
 
 ### Exports
 
@@ -427,3 +431,9 @@ and writes `src/generated/{client,server}-natives.json`.
   harder here because a leftover fake clock silently stops any other
   test's `Wait()` calls from ever resolving (they're real `setTimeout`
   calls that nothing is left to advance). See [Time](#time).
+- **A script's own module-level state isn't something this framework can
+  reset** — e.g. a cooldown cache keyed by a value from `GetGameTimer()`,
+  which itself resets every `setupFiveM()` call. See the comment in
+  `examples/cooldown.client.test.ts` for what that looks like when it bites,
+  and structure tests (or the script) to avoid relying on such state
+  surviving between them.
