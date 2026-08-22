@@ -13,7 +13,9 @@ for numbers, `''` for strings, `[]`/tuples for out-param-style natives, ...).
 A curated set of entity-manipulation natives (coords, health, heading,
 creation) are given real stateful behavior on top of that — see
 [World](#world-stateful-entities) below. For SQL, [oxmysql](#oxmysql-real-database)
-runs your queries against a real MariaDB instead of mocking results.
+runs your queries against a real MariaDB instead of mocking results, and
+[Time](#time) lets a test fast-forward through cooldowns and other
+duration-based logic instead of actually waiting.
 
 ## Install
 
@@ -159,6 +161,35 @@ you want to test as `async` functions.
 `setTick`/`clearTick` register callbacks; call `advanceTick()` (exported by
 this package) in a test to drive them manually instead of waiting on a real
 frame loop.
+
+### Time
+
+Cooldowns, status decay, "every N minutes" logic — anything that checks
+elapsed time — can be simulated without actually waiting, using
+[Vitest's built-in fake timers](https://vitest.dev/api/vi.html#vi-usefaketimers):
+
+```ts
+import { vi } from "vitest";
+import { setupFiveM, advanceGameTime } from "fivem-ts-testing-framework";
+
+setupFiveM({ environment: "client" });
+vi.useFakeTimers();
+
+// ... call code that checks `GetGameTimer() - lastUsed < cooldownMs`
+await advanceGameTime(cooldownMs); // a FiveM-flavored alias for vi.advanceTimersByTimeAsync
+// ... the cooldown has now "elapsed"
+
+vi.useRealTimers(); // see "Known limitations" below for why this matters
+```
+
+`Wait` (see [Threads](#threads)) is built on the real global `setTimeout`,
+so once `vi.useFakeTimers()` is active, `Wait` — and any `setTimeout`/
+`setInterval` your own code calls directly — is automatically intercepted
+too; nothing else needs to change. `GetGameTimer`/`GetNetworkTime` are
+wired to `Date.now()`, which fake timers advance together with the timer
+queue, so a native reading "how long has it been" stays consistent with
+`Wait`-based code in the same test. `GetGameTimer` resets to ~0 every
+`setupFiveM()` call, matching a fresh session.
 
 ### Exports
 
@@ -390,3 +421,9 @@ and writes `src/generated/{client,server}-natives.json`.
   framework can reach. It's for your own resource's custom SQL, run through
   oxmysql, same as [ox_core](#ox_core)'s preset is for ox_core's own
   exposed API surface — the two are independent.
+- **`vi.useFakeTimers()` leaks across tests in the same file if you don't
+  pair it with `vi.useRealTimers()`** (in `afterEach`, typically) — this is
+  Vitest's own behavior, not specific to this framework, but it bites
+  harder here because a leftover fake clock silently stops any other
+  test's `Wait()` calls from ever resolving (they're real `setTimeout`
+  calls that nothing is left to advance). See [Time](#time).
