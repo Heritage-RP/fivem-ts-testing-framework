@@ -1,0 +1,27 @@
+{
+  "name": "fivem-ts-testing-framework",
+  "version": "1.0.0",
+  "description": "a fivem testing framework",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Heritage-RP/fivem-ts-testing-framework.git"
+  },
+  "author": "Jérémy Hurel",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Heritage-RP/fivem-ts-testing-framework/issues"
+  },
+  "homepage": "https://github.com/Heritage-RP/fivem-ts-testing-framework#readme",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@citizenfx/client": "^2.0.35265-1",
+    "@citizenfx/server": "^2.0.35265-1"
+  }
+}
