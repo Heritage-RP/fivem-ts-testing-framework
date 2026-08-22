@@ -7,6 +7,8 @@
  * `replicated` is accepted (to match the real signature) but has no effect —
  * there's no second machine to replicate to in a test.
  */
+import { normalizePlayerId } from "./playerId";
+
 export interface StateBag {
   [key: string]: unknown;
   set(key: string, value: unknown, replicated?: boolean): void;
@@ -45,7 +47,7 @@ function createStateBag(): { bag: StateBag; store: Map<string, unknown> } {
 
 const namedStateBags = new Map<string, StateBag>();
 const entityStates = new Map<number, StateBag>();
-const playerStates = new Map<number | string, StateBag>();
+const playerStates = new Map<string, StateBag>();
 
 // GlobalState and LocalPlayer are exported by reference, so on reset we clear
 // their backing store in place rather than swapping in a new bag.
@@ -65,9 +67,10 @@ export function Entity(entity: number): EntityHandle {
   return { state: entityStates.get(entity)! };
 }
 
-export function Player(entity: number | string): EntityHandle {
-  if (!playerStates.has(entity)) playerStates.set(entity, createStateBag().bag);
-  return { state: playerStates.get(entity)! };
+export function Player(source: number | string): EntityHandle {
+  const id = normalizePlayerId(source);
+  if (!playerStates.has(id)) playerStates.set(id, createStateBag().bag);
+  return { state: playerStates.get(id)! };
 }
 
 /** Clears every state bag's contents (including GlobalState/LocalPlayer) and forgets named/entity/player bags. */
